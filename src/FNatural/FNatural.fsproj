@@ -6,6 +6,7 @@
     <Authors>xmarva</Authors>
     <Description>The deterministic half of an LLM app, in F#: chunking, search, token budgets and redaction before the model; typed replies and verified quotes after it.</Description>
     <PackageTags>fsharp;llm;nlp;rag;text;chunking;bm25;structured-output;redaction;grounding</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/xmarva/fnatural</RepositoryUrl>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -30,7 +31,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="FNatural.Tests" />
-    <None Include="../../README.md;../../llms.txt" Pack="true" PackagePath="/" />
+    <None Include="../../README.md;../../llms.txt;../../THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/" />
   </ItemGroup>
 
   <ItemGroup>

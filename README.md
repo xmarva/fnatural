@@ -136,3 +136,8 @@ dotnet test
 ```
 
 The stemmers reproduce the [Snowball](https://snowballstem.org) reference vocabularies; the tests replay a sample.
+
+## License
+
+[MIT](LICENSE). The stemmers follow the Snowball algorithms, which are under
+[BSD-3-Clause](THIRD-PARTY-NOTICES.txt).
