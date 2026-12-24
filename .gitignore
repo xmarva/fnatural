@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+.idea/
+.ionide/
+*.user
+*.nupkg
+*.snupkg

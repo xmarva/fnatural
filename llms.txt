@@ -1,0 +1,118 @@
+# FNatural
+
+> F# library (.NET 10) for the deterministic work around a language model: chunking, search, token budgets and
+> redaction before the call; typed replies and verified quotes after it. Everything is in namespace `FNatural`.
+
+Rules of thumb:
+- Data goes last, so everything pipes: `chunks |> Search.index _.Titled` (piping also helps type inference). Failures a caller should handle are `Result`; misuse throws.
+- Positions are UTF-16 offsets into the original string: `source.Substring(x.Start, x.Text.Length) = x.Text`.
+- Tokens have a unit: write `400<token>`, not `400`.
+- An `Llm` is `Request -> Async<string>`. In tests write one by hand: `let llm: Llm = fun _ -> async { return "..." }`.
+
+## Types
+
+```fsharp
+type Slice = { Text: string; Start: int }                       // also .End
+type TokenCounter = string -> int<token>
+type Chunk = { Source: string; Headings: string list; Text: string; Start: int; Tokens: int<token> } // also .Titled
+type ChunkOptions = { MaxTokens: int<token>; Overlap: int<token>; Count: TokenCounter }
+type Hit<'T> = { Item: 'T; Score: float }
+type Prediction<'Label> = { Label: 'Label; Confidence: float }
+type Decision<'Label> = Sure of 'Label | Unsure of Prediction<'Label> list
+type Rule = { Kind: string; Pattern: Regex; Check: string -> bool }
+type Redacted = { Text: string; Secrets: Map<string, string> }
+type Change = { Source: string; Quote: string }
+type Verdict = Verbatim of Slice | Altered of Slice * Change list | Missing
+type Role = System | User | Assistant                           // qualified: Role.User
+type Message = { Role: Role; Text: string }
+type Request = { Messages: Message list; Schema: JsonObject option }
+type Llm = Request -> Async<string>
+type BadReply = { Reply: string; Errors: string list }
+exception LlmStopped of reason: string                          // token limit, refusal: not a usable reply
+type Statement = { Text: string; Quote: string; Chunk: Chunk option; Verdict: Verdict }
+```
+
+## Functions
+
+```fsharp
+Text.clean      : string -> string                              // prose only: does not keep indentation
+Text.words      : string -> Slice[]
+Text.sentences  : string -> Slice[]
+Terms.ofText    : string -> string[]                            // stemmed, no stop words; English and Russian
+Terms.stem      : string -> string
+Terms.overlap   : string -> string -> float                     // 0..1
+(|Mentions|_|)  : phrase: string -> string -> unit voption      // match text with Mentions "refund" -> ...
+Tokens.estimate : TokenCounter
+
+Chunk.split     : source: string -> text: string -> Chunk list  // 400 tokens, 50 overlap
+Chunk.splitWith : ChunkOptions -> string -> string -> Chunk list // { Chunk.defaults with MaxTokens = 800<token> }
+Chunk.pack      : budget: int<token> -> Chunk seq -> Chunk list // best first; skips repetitions
+
+Search.index    : ('T -> string) -> 'T seq -> Index<'T>
+Search.find     : limit: int -> query: string -> Index<'T> -> Hit<'T> list
+Search.nearest  : limit: int -> float32[] -> ('T * float32[]) seq -> Hit<'T> list
+Search.fuse     : limit: int -> Hit<'T> list seq -> Hit<'T> list
+Search.similarity : float32[] -> float32[] -> float
+
+Classifier.train  : ('Label * string) seq -> Classifier<'Label>
+Classifier.rank   : Classifier<'Label> -> string -> Prediction<'Label> list
+Classifier.cutoff : accuracy: float -> ('Label * string) seq -> float option
+Classifier.decide : cutoff: float -> Classifier<'Label> -> string -> Decision<'Label>
+
+Redact.standard : Rule list                                     // email, phone, card, iban, ip, key, inn, snils, passport
+Redact.rule     : kind: string -> pattern: string -> Rule       // Redact.rule "order" @"ORD-\d+"
+Redact.ruleWith : (string -> bool) -> string -> string -> Rule
+Redact.hide     : Rule list -> string -> Redacted
+Redact.hideAll  : Rule list -> string list -> string list * Map<string, string>
+Redact.reveal   : Map<string, string> -> string -> string
+
+Quote.check     : source: string -> quote: string -> Verdict
+
+Json.schema<'T> : unit -> JsonObject
+Json.parse<'T>  : string -> Result<'T, string list>
+
+Llm.ofChatClient     : IChatClient -> Llm                       // Microsoft.Extensions.AI
+Llm.ofChatClientWith : ChatOptions -> IChatClient -> Llm
+Llm.hiding           : Rule list -> Llm -> Llm
+Llm.schemaInPrompt   : Llm -> Llm                               // for models without structured outputs
+Llm.system, Llm.user, Llm.assistant : string -> Message
+Llm.ask<'T>          : prompt: string -> Llm -> Async<Result<'T, BadReply>>
+Llm.askWith          : attempts: int -> validate: ('T -> Result<'T, string list>) -> Message list -> Llm -> Async<Result<'T, BadReply>>
+
+Grounded.answer   : question: string -> Chunk list -> Llm -> Async<Result<Statement list, BadReply>> // Ok [] = not in the chunks
+Grounded.passages : Chunk list -> string
+```
+
+## Types a model can be asked for
+
+Public records, unions, `option`, `list`, array, `Set`, `Map<string, _>`, `string`, `bool`, `int`, `int64`, `float`,
+`float32`, `decimal` (with or without units of measure), `DateOnly`, `DateTime`, `DateTimeOffset`, `Guid`.
+Not supported, throws `NotSupportedException`: recursive or private types, tuples, nested options, maps with other keys.
+
+- Field names become camelCase. Every property is required; `option` allows null.
+- A union without data is a string enum. Otherwise a case is an object: `{"case": "Card", "last4": "1234"}`.
+- A single-case wrapper such as `Email of string` is written as its content.
+- A type that is not a record travels inside `{"value": ...}`.
+- Explain fields, types and cases to the model with `[<System.ComponentModel.Description "...">]`.
+
+## Example
+
+```fsharp
+open System.ComponentModel
+open FNatural
+
+type Line = { Name: string; Price: decimal }
+
+type Invoice =
+    { [<Description "Exactly as printed">]
+      Number: string
+      Lines: Line list
+      Total: decimal }
+
+let addsUp invoice =
+    if List.sumBy _.Price invoice.Lines = invoice.Total then Ok invoice
+    else Error [ "$.total: does not equal the sum of the lines" ]
+
+let extract (llm: Llm) (text: string) =
+    llm |> Llm.askWith 3 addsUp [ Llm.system "Extract the invoice."; Llm.user text ]
+```
