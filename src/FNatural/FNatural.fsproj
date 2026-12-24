@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>FNatural</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>xmarva</Authors>
+    <Description>The deterministic half of an LLM app, in F#: chunking, search, token budgets and redaction before the model; typed replies and verified quotes after it.</Description>
+    <PackageTags>fsharp;llm;nlp;rag;text;chunking;bm25;structured-output;redaction;grounding</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/xmarva/fnatural</RepositoryUrl>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Text.fs" />
+    <Compile Include="Stemmer.fs" />
+    <Compile Include="Terms.fs" />
+    <Compile Include="Tokens.fs" />
+    <Compile Include="Chunk.fs" />
+    <Compile Include="Search.fs" />
+    <Compile Include="Classifier.fs" />
+    <Compile Include="Redact.fs" />
+    <Compile Include="Quote.fs" />
+    <Compile Include="Json.fs" />
+    <Compile Include="Llm.fs" />
+    <Compile Include="Grounded.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FNatural.Tests" />
+    <None Include="../../README.md;../../llms.txt;../../THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="11.1.0" />
+  </ItemGroup>
+
+</Project>
